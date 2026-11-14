@@ -1,0 +1,16 @@
+seed: 42
+dataset:
+  participant: 1
+  raw_dir: data/raw
+preprocessing:
+  l_freq: 0.5
+  h_freq: 20.0
+  filter_order: 4
+  tmin: -0.2
+  tmax: 0.8
+  baseline: [-0.2, 0.0]
+  # Peak-to-peak amplitude in microvolts; null disables artifact rejection.
+  reject_uv: null
+output:
+  processed_dir: data/processed
+  report_dir: reports/exploration
