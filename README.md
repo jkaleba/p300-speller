@@ -5,7 +5,8 @@ using the BNCI 2014-008 dataset. The goal is to classify target responses and
 reconstruct characters selected in a 6x6 spelling matrix. The assignment is in
 [reqs.pdf](reqs.pdf).
 
-Currently implemented: dataset loading, preprocessing and exploratory plots.
+Currently implemented: dataset loading, preprocessing, exploratory plots, and
+trial-separated LDA, logistic regression and linear SVM baselines.
 
 ## Setup
 
@@ -46,11 +47,72 @@ The script saves:
 Data and generated outputs are excluded from Git. Rerunning a participant
 replaces its outputs.
 
+## Train the baselines
+
+```powershell
+.\.venv\Scripts\python.exe scripts/train_baselines.py --participant 1
+```
+
+The script loads the raw recording and preprocesses it using
+[configs/baselines.yaml](configs/baselines.yaml), independently of exploration
+outputs. Defaults use 128 features: the mean amplitude in sixteen 50 ms bins
+from 0 to 800 ms in each of the eight EEG channels.
+
+The last 20% of complete spelling trials are held out chronologically (A01:
+trials 1-28 for training and 29-35 for testing). This is an offline evaluation
+split; official calibration/feedback word boundaries are not yet verified.
+Three-fold GroupKFold within the training trials chooses LDA shrinkage and
+LR/SVM regularization by ROC-AUC. Channel normalization is fitted inside each
+training fold. LDA uses equal class priors; LR and SVM use balanced class weights.
+The linear SVM gets sigmoid probabilities from whole-trial out-of-fold training
+predictions, with a final refit on all training epochs. All classifiers use a
+fixed target-probability threshold of 0.5. LDA/LR probabilities reflect class
+balancing; their calibration quality has not been evaluated.
+SVM calibration uses the observed training class distribution, making its 0.5
+cutoff more conservative than the class-balanced LDA/LR cutoffs in the initial
+experiment. ROC-AUC compares discrimination independently of these cutoffs.
+
+Reports are saved in `reports/baselines/A01/`:
+
+- `metrics.csv` and `roc.png`: held-out balanced accuracy, sensitivity,
+  specificity, ROC-AUC, and confusion-matrix counts.
+- `predictions.csv`: held-out target probabilities, predictions, original
+  labels and flash/trial/repetition metadata for later spelling reconstruction.
+- `split_manifest.csv`, `cv_folds.json` and `tuning.json`: trial assignments,
+  retained-event counts, validation folds, and all hyperparameter candidates.
+- Three fitted `.joblib` models, `config.yaml`, and `summary.json` with source
+  checksum, package versions, feature time grid, and evaluation limitations.
+
+The report root also contains per-participant and aggregate metric tables for
+the participants requested in that invocation.
+Rerunning an experiment replaces its outputs. Model inputs must use the saved
+channel order, epoch time grid, volt units, and preprocessing settings.
+
+To compare artifact rejection, use a separate output directory:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/train_baselines.py --participant 1 --reject-uv 100 --output-dir reports/baselines_reject100
+```
+
+The holdout is planned before rejection, so dropping epochs never moves a trial
+between training and testing. Rejection can change test coverage: compare the
+retained-event counts and evaluate common held-out events before interpreting
+metric differences as an improvement. The 100 microvolt setting is an example,
+not an optimized threshold; choose preprocessing settings using training data.
+
+To run all participants (downloads are opt-in):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/train_baselines.py --participants 1 2 3 4 5 6 7 8 --download
+```
+
 ## Data notes
 
 A01 was checked using the actual recording: 8 channels at 256 Hz, 35 spelling
 trials, 700 target flashes and 3500 non-target flashes. Default preprocessing
 retains 4200 epochs, each with 8 channels and 257 samples.
+The baseline experiment has also processed and evaluated all eight participants;
+each supplied 35 trials and 4200 epochs with the default preprocessing.
 
 Filtering is applied separately to each trial. Epochs within a trial overlap,
 so train/test splits must keep whole trials together. Exported epochs are in
@@ -67,9 +129,10 @@ file structure, timing and sources.
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Tests cover event extraction, preprocessing, trial isolation, normalization
-and exporting/reloading epochs. The real-A01 check runs when its file is
-cached; the remaining tests use small artificial fixtures.
+Tests cover event extraction, preprocessing, trial isolation, normalization,
+baseline split/calibration isolation, metrics, and exported artifacts. The
+real-A01 loader check runs when its file is cached; the remaining tests use
+small artificial fixtures.
 
-Next: add LDA, logistic regression and SVM baselines using a split by spelling
-trial, then compare them with a compact CNN and implement offline decoding.
+Next: compare these baselines with a compact CNN and resolve the stimulus
+mapping before offline character decoding.

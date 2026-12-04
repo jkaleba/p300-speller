@@ -13,4 +13,5 @@ data/processed/*
 !data/processed/.gitkeep
 reports/requirements_review/
 reports/exploration/
+reports/baselines*/
 artifacts/

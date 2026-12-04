@@ -2,6 +2,9 @@
 
 The loader was checked using the official `A01.mat` recording. Files are read
 with `scipy.io.loadmat(..., simplify_cells=True)` and converted to MNE objects.
+The baseline experiment subsequently loaded all eight participant files through
+the same structural and repetition checks. Each supplied 35 trials and 4200
+flash onsets; the detailed file contents below describe A01.
 
 ## File structure
 
@@ -37,8 +40,10 @@ once, giving 10 repetitions per trial. Within trials, onsets are spaced by
 The protocol describes seven five-character word runs: three for calibration
 and four for feedback testing. These are stored as one continuous recording,
 represented as session `0`, run `0`. The loader preserves individual trial
-IDs and assigns a unique group string for later train/test splits. Word-run
-boundaries and the remaining participants still need to be checked.
+IDs and assigns a unique group string for train/test splits. Word-run boundaries
+and official calibration/feedback roles still need to be checked. The baseline
+experiment instead holds out the last seven whole trials per participant and
+uses grouped validation within the first 28.
 
 MOABB's `BNCI2014_008().get_data(subjects=[1])` returns MNE Raw objects in a
 participant/session/run mapping. Its converter scales the EEG and creates
