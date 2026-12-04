@@ -44,6 +44,9 @@ IDs and assigns a unique group string for train/test splits. Word-run boundaries
 and official calibration/feedback roles still need to be checked. The baseline
 experiment instead holds out the last seven whole trials per participant and
 uses grouped validation within the first 28.
+The CNN comparison uses that same outer holdout. Within trials 1-28, it uses
+trials 1-22 for fitting and 23-28 for duration selection, then refits on all
+28 training trials. Both assignments are planned before artifact rejection.
 
 MOABB's `BNCI2014_008().get_data(subjects=[1])` returns MNE Raw objects in a
 participant/session/run mapping. Its converter scales the EEG and creates

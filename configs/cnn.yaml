@@ -1,0 +1,39 @@
+seed: 42
+dataset:
+  participants: [1]
+  raw_dir: data/raw
+preprocessing:
+  l_freq: 0.5
+  h_freq: 20.0
+  filter_order: 4
+  tmin: -0.2
+  tmax: 0.8
+  baseline: [-0.2, 0.0]
+  reject_uv: null
+training:
+  # Same outer holdout as configs/baselines.yaml, planned before rejection.
+  test_fraction: 0.2
+  # Last 20% of outer training trials selects duration; final refit uses all.
+  validation_fraction: 0.2
+  input_tmin: 0.0
+  input_tmax: 0.8
+  max_epochs: 60
+  patience: 10
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.001
+  filters: 8
+  depth_multiplier: 2
+  temporal_kernel: 33
+  separable_kernel: 9
+  dropout: 0.5
+  num_threads: 1
+baselines:
+  cv_folds: 3
+  feature_tmin: 0.0
+  feature_tmax: 0.8
+  bin_width: 0.05
+  c_values: [0.01, 0.1, 1.0, 10.0]
+  lda_shrinkage: [auto, 0.1, 0.5]
+output:
+  report_dir: reports/cnn

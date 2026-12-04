@@ -98,6 +98,32 @@ def binary_metrics(y_true, y_pred, target_probability):
     }
 
 
+def retained_trial_split(epochs, source_events, test_fraction=0.2):
+    """Share the pre-rejection holdout and event checks across model families."""
+    metadata = epochs.metadata
+    if metadata is None or metadata.empty:
+        raise ValueError("Epochs must include flash and spelling-trial metadata")
+    required = {"participant", "session", "run", "trial", "stimulus_code", "repetition", "sample", "group", "y"}
+    if not required <= set(metadata) or not required <= set(source_events):
+        raise ValueError("Epoch metadata must retain stimulus, repetition, group, sample and label")
+    manifest = chronological_trial_split(source_events, test_fraction)
+    original = source_events.set_index("sample")
+    if metadata["sample"].duplicated().any() or not metadata["sample"].isin(original.index).all():
+        raise ValueError("Retained epochs must be unique events from the original recording")
+    for column in sorted(required - {"sample"}):
+        if not np.array_equal(metadata[column].to_numpy(), original.loc[metadata["sample"], column].to_numpy()):
+            raise ValueError("Epoch metadata is inconsistent with the original events")
+    manifest["epochs_retained"] = manifest["group"].map(metadata["group"].value_counts()).fillna(0).astype(int)
+    assignment = metadata["group"].map(manifest.set_index("group")["split"])
+    train_indices = np.flatnonzero(assignment.to_numpy() == "train")
+    test_indices = np.flatnonzero(assignment.to_numpy() == "test")
+    y = (metadata["y"].to_numpy() == 2).astype(int)
+    for name, indices in (("training", train_indices), ("test", test_indices)):
+        if set(y[indices]) != {0, 1}:
+            raise ValueError(f"Both target and non-target epochs must survive in the {name} split")
+    return manifest, train_indices, test_indices
+
+
 def train_baselines(epochs, source_events, config=BaselineConfig(), seed=42):
     """Return fitted models, held-out predictions, metrics and split/tuning audits.
 
@@ -107,29 +133,11 @@ def train_baselines(epochs, source_events, config=BaselineConfig(), seed=42):
     hyperparameters, calibration, or thresholds (fixed probability >= 0.5).
     """
     config.validate()
+    manifest, train_indices, test_indices = retained_trial_split(epochs, source_events, config.test_fraction)
     metadata = epochs.metadata
-    if metadata is None or metadata.empty:
-        raise ValueError("Epochs must include flash and spelling-trial metadata")
-    required = {"stimulus_code", "repetition", "sample", "group", "y"}
-    if not required <= set(metadata):
-        raise ValueError("Epoch metadata must retain stimulus, repetition, group, sample and label")
-    manifest = chronological_trial_split(source_events, config.test_fraction)
-    original = source_events.set_index("sample")
-    if metadata["sample"].duplicated().any() or not metadata["sample"].isin(original.index).all():
-        raise ValueError("Retained epochs must be unique events from the original recording")
-    for column in ("group", "y", "stimulus_code", "repetition"):
-        if not np.array_equal(metadata[column].to_numpy(), original.loc[metadata["sample"], column].to_numpy()):
-            raise ValueError("Epoch metadata is inconsistent with the original events")
-    manifest["epochs_retained"] = manifest["group"].map(metadata["group"].value_counts()).fillna(0).astype(int)
-    assignment = metadata["group"].map(manifest.set_index("group")["split"])
-    train_indices = np.flatnonzero(assignment.to_numpy() == "train")
-    test_indices = np.flatnonzero(assignment.to_numpy() == "test")
     X = epochs.get_data(copy=False)
     y = (metadata["y"].to_numpy() == 2).astype(int)
     groups = metadata["group"].to_numpy()[train_indices]
-    for name, indices in (("training", train_indices), ("test", test_indices)):
-        if set(y[indices]) != {0, 1}:
-            raise ValueError(f"Both target and non-target epochs must survive in the {name} split")
     if len(np.unique(groups)) < config.cv_folds:
         raise ValueError("Not enough retained training trials for cv_folds")
     X_train, y_train = X[train_indices], y[train_indices]
