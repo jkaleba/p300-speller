@@ -213,10 +213,19 @@ volts; normalization should be fitted on training data only.
 ### Play four complete recorded words
 
 Open `reports/spelling_four_words/playback.html` and choose **GATTO**,
-**MENTE**, **VIOLA** or **REBUS** under **Recorded trials**. Each word replays
+**MENTE**, **VIOLA** or **REBUS** under **Word**. Each word replays
 five consecutive EEG trials from the selected participant. Try two repetitions,
 step through the five predictions, then replay at ten to compare the decoded
 text with the annotation reference.
+
+Choose **Custom word…** to type a word such as **BRAIN**, **ORANGE** or
+**SIGNAL**. This demo has held-out trials for **A B E G I L M N O R S T U V**.
+For each typed letter, playback takes the next matching annotated trial in
+recording order, cycling back when a letter repeats more often than it was
+recorded. The displayed prediction comes from the model's saved scores for
+that trial. Changing models or repetition counts lets you compare the same
+source trials. Custom words are assembled replays and contribute no additional
+trials to the reported metrics.
 
 To generate this demo from the repository root with the deep-learning
 dependency installed, run

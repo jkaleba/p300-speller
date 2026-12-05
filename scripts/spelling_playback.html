@@ -3,22 +3,34 @@
 <title>P300 spelling replay</title>
 <style>
 *{box-sizing:border-box}body{max-width:52rem;margin:auto;padding:2rem;color:#162f3b;background:#f6faf9;font:1rem/1.5 "Segoe UI",sans-serif}h1{font-size:2rem;margin-bottom:.3rem}
-.controls{display:flex;flex-wrap:wrap;gap:1rem}label{display:grid;gap:.2rem}select,button{font:inherit;padding:.45rem;color:inherit;background:white;border:1px solid #819999;border-radius:.3rem}
+.controls{display:flex;flex-wrap:wrap;gap:1rem}label{display:grid;gap:.2rem}select,button,input{font:inherit;padding:.45rem;color:inherit;background:white;border:1px solid #819999;border-radius:.3rem}
+#custom-controls{margin-top:1rem}#custom-controls input{max-width:18rem}
 #grid{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem;max-width:22rem;margin:1.5rem 0}#grid span{text-align:center;background:#e2ebea;padding:.4rem;font:bold 1.3rem monospace}#grid .selected{background:#005e63;color:white;outline:2px solid #123}
 output{font:bold 1.35rem monospace;letter-spacing:.1em}button{cursor:pointer}
 </style>
 <h1>P300 spelling replay</h1><p>Replay the model’s held-out character selections at one character per second.</p>
 <div class="controls">
 <label>Participant<select id="participant"></select></label><label>Model<select id="model"></select></label>
-<label>Recorded trials<select id="word"></select></label><label>Repetitions<select id="reps"></select></label>
-</div><div id="grid" aria-label="Speller matrix"></div>
+<label>Word<select id="word"></select></label><label>Repetitions<select id="reps"></select></label>
+</div>
+<div id="custom-controls" hidden>
+<label>Custom word<input id="custom-word" type="text" autocomplete="off" spellcheck="false" aria-describedby="available"></label>
+<p id="available"></p>
+<p>Each letter replays a trial from the selected participant. Repeated letters can reuse a trial. The participant originally spelled these letters in recorded prompts.</p>
+</div>
+<div id="grid" aria-label="Speller matrix"></div>
 <p>Decoded text <output id="decoded"></output></p><p>Annotation reference <output id="reference"></output></p>
 <button id="play">Play</button> <button id="step">Next character</button> <button id="reset">Reset</button>
 <p id="status" role="status"></p>
 <script>
 const data=/*DATA*/;
 const el=id=>document.getElementById(id);
-function options(id,values){el(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)))}
+function options(id,values,defaultIndex=0){
+ const select=el(id), previous=select.value;
+ select.replaceChildren(...values.map(([value,label])=>new Option(label,value)));
+ const index=values.findIndex(([value])=>String(value)===previous);
+ select.selectedIndex=index>=0?index:defaultIndex;
+}
 function unique(rows,key){return [...new Set(rows.map(r=>r[key]))]}
 let rows=[],cursor=0,timer=null;
 const participantRows=()=>data.filter(r=>r.participant===Number(el('participant').value));
@@ -26,38 +38,64 @@ const modelRows=()=>participantRows().filter(r=>r.model===el('model').value);
 const wordId=r=>Math.floor((r.trial-1)/5);
 function chooseModel(){
  const set=modelRows();
- options('word',unique(set.map(r=>({...r,word:wordId(r)})),'word').map(w=>{
+ const words=unique(set.map(r=>({...r,word:wordId(r)})),'word').map(w=>{
   const trials=set.filter(r=>wordId(r)===w);
   const ids=unique(trials,'trial').sort((a,b)=>a-b);
   return [w,'Trials '+ids.join(', ')+' · '+ids.map(i=>trials.find(r=>r.trial===i).reference).join('')];
- }));
+ });
+ options('word',[...words,['custom','Custom word…']]);
  chooseWord();
 }
 function chooseParticipant(){options('model',unique(participantRows(),'model').map(m=>[m,m]));chooseModel()}
 function chooseWord(){
- const set=modelRows().filter(r=>wordId(r)===Number(el('word').value));
- options('reps',unique(set,'repetitions').sort((a,b)=>a-b).map(n=>[n,n]));
- el('reps').selectedIndex=el('reps').options.length-1;
+ const custom=el('word').value==='custom';
+ const set=custom?modelRows():modelRows().filter(r=>wordId(r)===Number(el('word').value));
+ el('custom-controls').hidden=!custom;
+ const repetitions=unique(set,'repetitions').sort((a,b)=>a-b);
+ options('reps',repetitions.map(n=>[n,n]),repetitions.length-1);
  restart();
 }
 function stop(){clearInterval(timer);timer=null;el('play').textContent='Play'}
 function restart(){
  stop();cursor=0;
- rows=modelRows().filter(r=>wordId(r)===Number(el('word').value)&&r.repetitions===Number(el('reps').value)).sort((a,b)=>a.trial-b.trial);
+ const trials=modelRows().filter(r=>r.repetitions===Number(el('reps').value)).sort((a,b)=>a.trial-b.trial);
+ if(el('word').value!=='custom'){
+  rows=trials.filter(r=>wordId(r)===Number(el('word').value));
+  render();return;
+ }
+ const byLetter=new Map();
+ for(const trial of trials){
+  if(!byLetter.has(trial.reference))byLetter.set(trial.reference,[]);
+  byLetter.get(trial.reference).push(trial);
+ }
+ el('available').textContent='Available characters: '+[...byLetter.keys()].sort().join(' ');
+ const letters=Array.from(el('custom-word').value.trim().replace(/[a-z]/g,c=>c.toUpperCase()));
+ const missing=[...new Set(letters.filter(c=>!byLetter.has(c)))];
+ rows=[];
+ if(!letters.length){render('Enter a word using the available characters.');return}
+ if(missing.length){render('No held-out trial for '+missing.map(c=>JSON.stringify(c)).join(', ')+'.');return}
+ const used=new Map();
+ for(const letter of letters){
+  const candidates=byLetter.get(letter), index=used.get(letter)||0;
+  rows.push(candidates[index % candidates.length]);
+  used.set(letter,index+1);
+ }
  render();
 }
-function render(){
+function render(message='Ready'){
  const shown=rows.slice(0,cursor), last=shown.at(-1);
  el('decoded').textContent=shown.map(r=>r.predicted||'·').join('');
  el('reference').textContent=shown.map(r=>r.reference).join('');
- el('status').textContent=last?'Trial '+last.trial+' · '+(last.predicted===last.reference?'Match':last.predicted?'Mismatch':'Insufficient flash coverage'):'Ready';
+ el('status').textContent=last?'Trial '+last.trial+' · '+(last.predicted===last.reference?'Match':last.predicted?'Mismatch':'Insufficient flash coverage'):message;
  for(const cell of el('grid').children)cell.classList.toggle('selected',cell.textContent===last?.predicted);
  el('step').disabled=cursor===rows.length;
+ el('play').disabled=rows.length===0;
 }
 function advance(){if(cursor<rows.length)cursor++;if(cursor===rows.length)stop();render()}
 for(const char of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789_'){const s=document.createElement('span');s.textContent=char;el('grid').append(s)}
 options('participant',unique(data,'participant').map(p=>[p,'A'+String(p).padStart(2,'0')]));
 el('participant').onchange=chooseParticipant;el('model').onchange=chooseModel;el('word').onchange=chooseWord;el('reps').onchange=restart;
+el('custom-word').oninput=restart;
 el('step').onclick=advance;el('reset').onclick=restart;
 el('play').onclick=()=>{if(timer){stop();return}if(cursor===rows.length)restart();timer=setInterval(advance,1000);el('play').textContent='Pause';advance()};
 chooseParticipant();
