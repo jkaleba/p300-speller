@@ -152,12 +152,12 @@ not establish robustness across initializations.
 The initial default run evaluated all eight participants with seed 42. Means
 of the participant-level held-out metrics were:
 
-| Model | Balanced accuracy | ROC-AUC |
-| --- | --- | --- |
-| Compact CNN | 0.8068 | 0.8900 |
-| LDA | 0.7963 | 0.8779 |
-| Logistic regression | 0.7908 | 0.8761 |
-| Linear SVM | 0.6950 | 0.8759 |
+| Model | Balanced accuracy | Sensitivity | Specificity | ROC-AUC |
+| --- | ---: | ---: | ---: | ---: |
+| Compact CNN | 0.8068 | 0.8179 | 0.7957 | 0.8900 |
+| LDA | 0.7963 | 0.7768 | 0.8157 | 0.8779 |
+| Logistic regression | 0.7908 | 0.7688 | 0.8129 | 0.8761 |
+| Linear SVM | 0.6950 | 0.4107 | 0.9793 | 0.8759 |
 
 Reports go to `reports/cnn/`:
 
@@ -241,12 +241,58 @@ aggregate averages participant rates. Cueing, feedback, pauses and processing
 overhead are excluded. Zero-phase filtering uses the whole trial, so these
 prefix results describe offline replay.
 
-Across eight participants (seven test characters each), the CNN recovered
-23/56 characters after one repetition, 48/56 after four and 54/56 after ten.
-All three classical models recovered 56/56 after ten. These seven character
-positions recur across participants. This evaluation covers copy spelling
-with participant-specific training. Free spelling, performance on new users,
-and live communication speed require separate evaluation.
+## Spelling results
+
+The compact CNN's highest mean simulated information rate occurred at two
+repetitions. After six repetitions it recovered 55 of 56 characters, but the
+longer wait reduced the rate to 16.19 bits/min. All three classical models
+recovered 56 of 56 characters after ten repetitions.
+
+| CNN repetitions | Correct characters | Character accuracy | Seconds per character | Mean simulated bits/min |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 23/56 | 41.1% | 3.55 | 21.24 |
+| 2 | 34/56 | 60.7% | 6.55 | 21.59 |
+| 4 | 48/56 | 85.7% | 12.55 | 18.77 |
+| 6 | 55/56 | 98.2% | 18.55 | 16.19 |
+| 10 | 54/56 | 96.4% | 30.55 | 9.50 |
+
+### Did artifact rejection improve spelling?
+
+Across eight participants, a 100 µV peak-to-peak threshold retained 6,498 of
+6,720 held-out flashes. For the flash comparison, we matched predictions from
+both runs by participant, trial and sample, computed ROC-AUC on the shared
+flashes for each participant, and averaged across participants. For spelling,
+we counted all 56 planned characters, including abstentions.
+
+| Model | Shared-flash ROC-AUC, default | Shared-flash ROC-AUC, 100 µV | Correct at 10 repetitions, default | Correct at 10 repetitions, 100 µV |
+| --- | ---: | ---: | ---: | ---: |
+| LDA | 0.8756 | 0.8765 | 56/56 | 55/56 |
+| Logistic regression | 0.8735 | 0.8735 | 56/56 | 55/56 |
+| Linear SVM | 0.8736 | 0.8736 | 56/56 | 54/56 |
+
+The threshold had little effect on flash discrimination. In eight of 56 trials,
+at least one row or column lost its only flash in the first repetition, so
+each decoder abstained eight times. At ten repetitions all three models made
+a selection for every character, but each made more errors with rejection.
+
+To reproduce the rejection run from the eight cached recordings, run
+
+```powershell
+.\.venv\Scripts\python.exe scripts/train_baselines.py --participants 1 2 3 4 5 6 7 8 --reject-uv 100 --output-dir reports/baselines_reject100
+.\.venv\Scripts\python.exe scripts/decode_spelling.py --reports reports/baselines_reject100 --output-dir reports/spelling_reject100
+```
+
+### What the holdout measures
+
+Each of the eight participants copied the same seven held-out character
+positions after participant-specific training. The 56 attempts therefore
+give limited evidence about new users or freely chosen messages. The
+annotation-derived reference also depends on the inferred row/column mapping.
+
+The timing calculation excludes cueing, feedback, pauses and error correction.
+Whole-trial zero-phase filtering lets later EEG samples influence earlier
+scores. Measuring live communication speed would require causal preprocessing
+and timing the user's complete interaction.
 
 ## Tests
 
