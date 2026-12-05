@@ -15,4 +15,5 @@ reports/requirements_review/
 reports/exploration/
 reports/baselines*/
 reports/cnn*/
+reports/spelling*/
 artifacts/

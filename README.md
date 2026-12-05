@@ -6,8 +6,8 @@ reconstruct characters selected in a 6x6 spelling matrix. The assignment is in
 [reqs.pdf](reqs.pdf).
 
 Currently implemented: dataset loading, preprocessing, exploratory plots,
-trial-separated LDA, logistic regression and linear SVM baselines, and a compact
-CNN comparison using the same held-out trials.
+trial-separated LDA, logistic regression, linear SVM and compact CNN comparison,
+offline character decoding, and a recorded spelling playback demo.
 
 ## Setup
 
@@ -61,7 +61,7 @@ from 0 to 800 ms in each of the eight EEG channels.
 
 The last 20% of complete spelling trials are held out chronologically (A01:
 trials 1-28 for training and 29-35 for testing). This is an offline evaluation
-split; official calibration/feedback word boundaries are not yet verified.
+split. The original protocol used 15 calibration trials and 20 feedback trials.
 Three-fold GroupKFold within the training trials chooses LDA shrinkage and
 LR/SVM regularization by ROC-AUC. Channel normalization is fitted inside each
 training fold. LDA uses equal class priors; LR and SVM use balanced class weights.
@@ -208,10 +208,45 @@ Filtering is applied separately to each trial. Epochs within a trial overlap,
 so train/test splits must keep whole trials together. Exported epochs are in
 volts; normalization should be fitted on training data only.
 
-Character decoding still requires resolving a mismatch between the MAT
-row/column names and the official stimulus diagram. The file also lacks an
-explicit intended-message field. See [dataset notes](docs/dataset.md) for the
-file structure, timing and sources.
+## Reconstruct and replay held-out text
+
+After running the four-model comparison, run the decoder from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/decode_spelling.py
+```
+
+The decoder reads the participants in `reports/cnn/metrics.csv`, checks each
+recording checksum, held-out flash identity and retained count, and uses the
+original flash schedule for timing and reference labels. Use `--reports` for
+a baseline run, `--participants` for a subset, and `--output-dir` to keep
+different evaluations separate. The cached raw recordings are required.
+
+Open `reports/spelling/playback.html` in a browser and select a participant,
+model, recorded word or fragment, and repetition count. Play or step through
+the selections. The default holdout contains the final two characters of
+`VIOLA` and all five of `REBUS`. The reference comes from the annotations.
+The decoder averages the available scores for each flash code up to the
+selected repetition, then picks the highest-scoring row and column. The
+lowest code wins ties. A missing code yields an abstention, counted as an
+incorrect attempted character. See [the mapping evidence](docs/dataset.md#rowcolumn-mapping).
+
+`characters.csv` records each decision, reference, retained flash count and
+duration. `participant_metrics.csv`, `aggregate_metrics.csv` and
+`repetitions.png` show accuracy and simulated information rate across repetition
+counts. The 36-choice rate uses the standard uniform-choice, symmetric-error
+formula, clipped to zero at or below chance. Time runs from the first flash
+onset to the final included flash onset plus the EEG response window. The
+aggregate averages participant rates. Cueing, feedback, pauses and processing
+overhead are excluded. Zero-phase filtering uses the whole trial, so these
+prefix results describe offline replay.
+
+Across eight participants (seven test characters each), the CNN recovered
+23/56 characters after one repetition, 48/56 after four and 54/56 after ten.
+All three classical models recovered 56/56 after ten. These seven character
+positions recur across participants. This evaluation covers copy spelling
+with participant-specific training. Free spelling, performance on new users,
+and live communication speed require separate evaluation.
 
 ## Tests
 
@@ -224,7 +259,3 @@ baseline split/calibration isolation, CNN validation/test isolation, refit
 duration, checkpoint reloads, metrics, and exported artifacts. The real-A01
 loader check runs when its file is cached; the remaining tests use small
 artificial fixtures.
-
-Next: resolve the stimulus mapping, reconstruct characters from held-out
-predictions, and evaluate character accuracy and simulated communication speed
-as the number of repetitions changes.

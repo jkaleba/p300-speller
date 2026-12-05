@@ -88,8 +88,8 @@ def main() -> int:
             "descriptive_250_600_ms": descriptive,
             "interpretation": "Exploratory ERP differences only; no classifier scores or statistical claim of P300 detection.",
             "metadata_limitations": [
-                "MAT classes_stim names conflict with the official row/column diagram; physical axis mapping is unresolved.",
-                "No explicit intended character or message field; ground-truth text is not yet reconstructed.",
+                "The offline decoder uses the MAT axis names. See docs/dataset.md for the mapping evidence.",
+                "The decoder derives reference text from target annotations. The MAT file supplies no independent transcript.",
                 "One continuous session/run; seven word runs and calibration/test roles are described by the protocol, not separate MAT keys.",
                 "Only this participant is inspected; do not generalize metadata validation to all eight participants.",
             ],

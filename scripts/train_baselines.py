@@ -80,7 +80,7 @@ def save_result(result, recording, epochs, config, preprocessing, training, outp
         "limitations": [
             "Offline within-participant evaluation; chronological holdout is not a verified official calibration/feedback split.",
             "Inner GroupKFold keeps trials separate but does not enforce chronological order inside the training portion.",
-            "No character decoding or communication-speed claim; physical row/column mapping remains unresolved.",
+            "Flash metrics only. Run decode_spelling.py to evaluate character selections.",
             "Artifact rejection can change test coverage; compare split_manifest.csv and evaluate common events when comparing settings.",
             "LDA/LR probabilities reflect class balancing; probability calibration quality has not been evaluated.",
         ],

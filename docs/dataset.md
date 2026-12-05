@@ -40,8 +40,8 @@ once, giving 10 repetitions per trial. Within trials, onsets are spaced by
 The protocol describes seven five-character word runs: three for calibration
 and four for feedback testing. These are stored as one continuous recording,
 represented as session `0`, run `0`. The loader preserves individual trial
-IDs and assigns a unique group string for train/test splits. Word-run boundaries
-and official calibration/feedback roles still need to be checked. The baseline
+IDs and assigns a unique group string for train/test splits. Five consecutive
+trial annotations reconstruct each copy-spelling prompt. The baseline
 experiment instead holds out the last seven whole trials per participant and
 uses grouped validation within the first 28.
 The CNN comparison uses that same outer holdout. Within trials 1-28, it uses
@@ -61,11 +61,21 @@ to rows. A01's `classes_stim` labels them the other way round. The matrix in
 the figure contains A-Z, 1-9 and an underscore, but the MAT file has no
 explicit intended characters or messages to independently check the mapping.
 
-The loader keeps both codes and names as supplied. The physical mapping
-needs to be resolved before implementing character decoding, for example
-from BCI2000 settings or clarification from the dataset maintainers.
-Ground-truth target labels can later establish reference text, but must not
-be used to select predicted characters.
+Using the figure's matrix layout and the MAT axis names (1–6 = rows,
+7–12 = columns), the two target codes per trial yield the following annotation
+references in **each of the eight recordings**:
+
+```text
+2BACI 5ROSE ZUPPA GATTO MENTE VIOLA REBUS
+```
+
+Using the figure's axes instead gives `WGAMN F7ODY KPUUA BAJJO CYIJY VNO6A 7YGPD`.
+The first three calibration words alone distinguish the orientations. This
+supports using the MAT convention for these files. The words are inferred
+from the annotations, without an independently supplied transcript. The
+decoder fixes this mapping for every model and uses target labels only for
+reference scoring. The predicted character depends solely on flash codes
+and model scores through the requested repetition.
 
 ## Preprocessing
 
