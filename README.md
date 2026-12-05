@@ -210,7 +210,32 @@ volts; normalization should be fitted on training data only.
 
 ## Reconstruct and replay held-out text
 
-After running the four-model comparison, run the decoder from the repository root.
+### Play four complete recorded words
+
+Open `reports/spelling_four_words/playback.html` and choose **GATTO**,
+**MENTE**, **VIOLA** or **REBUS** under **Recorded trials**. Each word replays
+five consecutive EEG trials from the selected participant. Try two repetitions,
+step through the five predictions, then replay at ten to compare the decoded
+text with the annotation reference.
+
+To generate this demo from the repository root with the deep-learning
+dependency installed, run
+
+```powershell
+.\.venv\Scripts\python.exe scripts/train_cnn.py --config configs/four_word_demo.yaml
+.\.venv\Scripts\python.exe scripts/decode_spelling.py --reports reports/cnn_four_words --output-dir reports/spelling_four_words
+```
+
+Add `--download` to the training command if the recordings are missing. For
+each of the eight participants, the models train on calibration trials 1–15.
+The four words come from feedback trials 16–35, which are held out during
+fitting and model selection. The demo writes its own metrics alongside the
+playback.
+
+### Replay the seven-trial benchmark
+
+To replay the benchmark reported below, run the decoder after the default
+four-model comparison.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/decode_spelling.py

@@ -99,7 +99,7 @@ def save_result(cnn, baselines, recording, epochs, config, preprocessing, traini
         "label_mapping": {"original": {"1": "NonTarget", "2": "Target"}, "internal": {"0": "NonTarget", "1": "Target"}},
         "metrics": metrics.to_dict(orient="records"), "majority_baseline": baselines["majority_baseline"],
         "limitations": [
-            "Within-participant chronological holdout differs from the original calibration/feedback split.",
+            "This chronological holdout evaluates each model on later trials from the same participant.",
             "CNN uses one inner chronological validation block; baselines use grouped cross-validation.",
             "One prespecified CNN configuration and seed; no claim of optimal architecture or seed robustness.",
             "CNN/LDA/LR scores reflect class balancing and are not calibrated population target probabilities.",
